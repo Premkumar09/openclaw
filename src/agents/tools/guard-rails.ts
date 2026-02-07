@@ -32,6 +32,10 @@ export const SUSPICIOUS_COMMAND_PATTERNS = [
   /`/,  // Backticks for command substitution
   /\$\(/,  // Command substitution with $()
   
+  // Dangerous variable expansion (piped to shell)
+  /\$\w+\s*\|\s*(bash|sh|zsh|ksh|dash)/i,  // $var | bash
+  /\$\{\w+\}\s*\|\s*(bash|sh|zsh|ksh|dash)/i,  // ${var} | bash
+  
   // Obfuscation vectors
   /\\[a-z]/i,  // Escape sequences (e.g., \e, \x)
   
