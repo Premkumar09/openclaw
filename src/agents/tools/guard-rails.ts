@@ -28,8 +28,11 @@ export const SAFE_HOST_ENV_PREFIXES = ["LC_"];
  * Includes obfuscation detection (backticks, variable expansion, escape sequences).
  */
 export const SUSPICIOUS_COMMAND_PATTERNS = [
+  // Command substitution (dangerous)
+  /`/,  // Backticks for command substitution
+  /\$\(/,  // Command substitution with $()
+  
   // Obfuscation vectors
-  /[`$]/,  // Backticks and variable expansion
   /\\[a-z]/i,  // Escape sequences (e.g., \e, \x)
   
   // Encoded payload execution
