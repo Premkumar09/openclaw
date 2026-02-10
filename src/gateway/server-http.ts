@@ -80,49 +80,33 @@ function isCanvasPath(pathname: string): boolean {
   );
 }
 
-function hasAuthorizedWsClientForIp(clients: Set<GatewayWsClient>, clientIp: string): boolean {
-  for (const client of clients) {
-    if (client.clientIp && client.clientIp === clientIp) {
-      return true;
-    }
-  }
-  return false;
-}
-
 async function authorizeCanvasRequest(params: {
   req: IncomingMessage;
   auth: ResolvedGatewayAuth;
   trustedProxies: string[];
-  clients: Set<GatewayWsClient>;
 }): Promise<boolean> {
-  const { req, auth, trustedProxies, clients } = params;
+  const { req, auth, trustedProxies } = params;
+  
+  // Allow localhost without token
   if (isLocalDirectRequest(req, trustedProxies)) {
     return true;
   }
 
+  // Require bearer token for all remote connections
   const token = getBearerToken(req);
-  if (token) {
-    const authResult = await authorizeGatewayConnect({
-      auth: { ...auth, allowTailscale: false },
-      connectAuth: { token, password: token },
-      req,
-      trustedProxies,
-    });
-    if (authResult.ok) {
-      return true;
-    }
-  }
-
-  const clientIp = resolveGatewayClientIp({
-    remoteAddr: req.socket?.remoteAddress ?? "",
-    forwardedFor: getHeader(req, "x-forwarded-for"),
-    realIp: getHeader(req, "x-real-ip"),
-    trustedProxies,
-  });
-  if (!clientIp) {
+  if (!token) {
     return false;
   }
-  return hasAuthorizedWsClientForIp(clients, clientIp);
+
+  const authResult = await authorizeGatewayConnect({
+    auth: { ...auth, allowTailscale: false },
+    connectAuth: { token, password: token },
+    req,
+    trustedProxies,
+  });
+  
+  return authResult.ok;
+  // Security: NO IP-based fallback to prevent NAT-based session hijacking
 }
 
 export type HooksRequestHandler = (req: IncomingMessage, res: ServerResponse) => Promise<boolean>;
@@ -362,7 +346,6 @@ export function createGatewayHttpServer(opts: {
             req,
             auth: resolvedAuth,
             trustedProxies,
-            clients,
           });
           if (!ok) {
             sendUnauthorized(res);
@@ -428,7 +411,6 @@ export function attachGatewayUpgradeHandler(opts: {
             req,
             auth: resolvedAuth,
             trustedProxies,
-            clients,
           });
           if (!ok) {
             socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");

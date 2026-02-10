@@ -23,6 +23,7 @@ import { sanitizeToolResultImages } from "../tool-images.js";
 import { type AnyAgentTool, jsonResult, readStringParam } from "./common.js";
 import { callGatewayTool, type GatewayCallOptions } from "./gateway.js";
 import { listNodes, resolveNodeIdFromList, resolveNodeId } from "./nodes-utils.js";
+import { validateSafeCommand, validateSafeEnv } from "./guard-rails.js";
 
 const NODES_TOOL_ACTIONS = [
   "status",
@@ -421,6 +422,13 @@ export function createNodesTool(options?: {
             const env = parseEnvPairs(params.env);
             const commandTimeoutMs = parseTimeoutMs(params.commandTimeoutMs);
             const invokeTimeoutMs = parseTimeoutMs(params.invokeTimeoutMs);
+
+            // Security Guard Rails: Ensure command and env are safe before sending to node
+            validateSafeCommand(command);
+            if (env) {
+              validateSafeEnv(env);
+            }
+
             const needsScreenRecording =
               typeof params.needsScreenRecording === "boolean"
                 ? params.needsScreenRecording
